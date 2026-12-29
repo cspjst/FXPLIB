@@ -32,3 +32,18 @@ Claude reviewed DOSFXP as a base; the full list is in the notes (29 Dec).
 - **The INT 0 constraint changes three functions.** DOSLIB was used only by the handler, so dropping one drops the other. But `fxp_div`, `fxp_mod` and `fxp_sqrt` relied on INT 0, and each needs a guard or a defined result instead.
 - **One defect was proved in DOSBox-X:** `fxp_sin` and `fxp_cos` read a word at an odd offset when the angle's fraction is 0.5 or more. `fxp_sin` at 90.5 degrees gave 256.0. Whole-degree tests could not show it.
 - **Lighter:** the biggest savings on offer are keeping floating point out of the library (Watcom's 8087 emulator), and a smaller trig table. A BAM8 angle with a 65-entry quarter table would also remove the `idiv`. Which to take is Jeremy's decision.
+
+### 2.4 The decisions and the port (same evening)
+- **Jeremy took the review one decision at a time** (his request: "give me one step at a time 7 is a lot in one go"):
+  - saturate everywhere;
+  - BAM8 angles;
+  - the float conversions kept as they were;
+  - asm split by size;
+  - all four small fixes;
+  - the BAM8 description;
+  - GitHub and Trello by Claude;
+  - a looped square root.
+- **He then had Claude write the port as workshop** ("you are granted the port write under workshop").
+- **Testing found a Watcom behaviour new to RETROLIB:** a `"*"` pragma with `parm [al]` pushes the byte instead. The asm's RETF then leaked 2 bytes a call, which showed up only as corrupted output in the test's failure path. Byte parameters go in AX.
+- **The overflow check in `fxp_div` makes a separate zero test redundant:** a fault run showed that removing it changed nothing, so it was dropped.
+- **All 11 test groups pass,** and a fault run showed they catch planted errors.

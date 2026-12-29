@@ -8,7 +8,36 @@ FXPLIB was scaffolded on 29 Dec 2026 by Claude, at Jeremy's request, with LIBFOR
 
 - **Done:** the scaffold (version 0.0.0, prefix `fxp_`, no dependencies), the shared files from `LIBFORGE/sync.sh FXPLIB`, and FXPLIB added to LIBFORGE's agreement, CLAUDE.md, README and setup guide, synced to every repo. The guide's banner table gained P and X. `TEST.exe` prints `FXPLIB! v 0.0.0` in DOSBox-X, and `FXP.lib` builds with no warnings. GitHub and the Trello board followed the same evening (Decisions, 7).
 - **The description (Jeremy chose it, 29 Dec):** "C99/8086 library for 16-bit 10:6 fixed-point maths: saturating arithmetic, square root and BAM8 trigonometry." It's in `README.md.in`, and goes on GitHub when the repo is made.
-- **Waiting on Jeremy:** the two open points under Decisions.
+- **Next:** a release with `transfer.sh` when Jeremy is satisfied, and a run on 86Box or the real XT.
+
+## The port (Claude, at Jeremy's request, as workshop under his name; 29 Dec 2026)
+
+Jeremy: "looped fxp-sqrt you are granted the port write under workshop". The decisions below are all carried out.
+
+- **Files:** the format headers (`fxp_types.h`, `_limits.h`, `_constants.h`, `_parts.h`) and `fxp_conversions.h` / `.c`, plus:
+  - `fxp_operators.h` / `.c`: the `fxp_sqrt` wrapper sets `EDOM`;
+  - the asm: `fxp_div.asm`, `fxp_isqrt.asm` (looped) and `fxp_trigonometry.asm` (the BAM8 table in the code segment);
+  - `fxp_trigonometry.h`;
+  - `TEST/test_fxp.c` / `.h` (Claude's own, "Written by Claude");
+  - `main.c`, which runs the tests and returns the number of failed groups;
+  - the CMake rules for `.asm` (as CGALIB's).
+- **Not carried over from DOSFXP:** the INT 0 handler, and DOSLIB with it, and the degree tables. There's a new type, `fxp_bam8_t`, and new constants, `FXP_HALF`, `FXP_PI` and `FXP_FIX_INT`.
+- **Unfix calls, now branch-free `#pragma aux`:**
+  - truncate biases a negative value with `cwd ; and dx, 63`;
+  - ceiling is the floor plus the carry from `neg` of the fraction;
+  - round is the floor plus fraction bit 5.
+
+  Ceiling and round can no longer overflow at the top of the range; DOSFXP's `add ax, 32` first could.
+- **`#pragma aux` jumps:** where a body jumps (`fxp_add`, `_sub`, `_mul`, `_mod`), the instructions it skips are written as bytes, so the offset is fixed. The inline assembler has no labels.
+- **`fxp_div`:** it divides magnitudes with `DIV`, after a check that the high word is below the divisor. That same check also catches divide by zero, so there's no separate test. Proved: a fault run with the zero test removed still passed, since it changed nothing.
+- **Found while testing: Watcom ignores `parm [al]`** on a `"*"` pragma. It pushed the byte, and `fxp_sin`'s RETF left 2 bytes on the stack at every call. The angle is now passed with `parm [ax]` (AL used, AH ignored). Worth knowing for any byte parameter to asm in RETROLIB.
+- **Tests:** each call against a plain C reference model.
+  - **Exhaustive:** all 65,536 values for the unfix calls, the float round trip and the parts; all 32,768 non-negative values for sqrt; all 256 angles for sin and cos.
+  - **Grid:** add, sub, mul, div and mod on every 127th value crossed with itself, plus 16 edge values crossed with all 65,536. That's about 2.4 million checks per call.
+  - **Result:** all 11 groups pass in DOSBox-X (33 s at cycles=max).
+  - **Fault run:** a scratch build with three planted faults (add's saturation, one table entry, div's `neg`) failed exactly those three groups.
+- **Built:** `FXP.lib` (11,776 bytes) with no warnings, and the audit passes with `--build`.
+- **Not done:** no release (`transfer.sh`), and nothing yet run on 86Box or the real XT.
 
 ## Decisions (Jeremy, 29 Dec 2026)
 
@@ -22,7 +51,7 @@ Taken one at a time after the review below. The Trello board (https://trello.com
 6. **The description:** "C99/8086 library for 16-bit 10:6 fixed-point maths: saturating arithmetic, square root and BAM8 trigonometry."
 7. **GitHub and Trello:** both created by Claude. The repo is public at https://github.com/cspjst/FXPLIB, with topics fixed-point, math and trigonometry as well as the shared six.
 
-Still open: `fxp_sqrt` unrolled (240 bytes) or looped (22 bytes), and who writes the port. The agreement has Claude write library code only when asked.
+8. **`fxp_sqrt` looped** (22 bytes, about 31% slower than unrolled). **The port written by Claude, as workshop** (Jeremy, 29 Dec).
 
 ## DOSFXP review (Claude, 29 Dec 2026)
 

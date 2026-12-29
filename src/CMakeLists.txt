@@ -40,11 +40,35 @@ configure_file(
 )
 
 # Sources
-# Library code: FXP/*.c only; header-only parts need no entry
+# Library code: FXP/*.c and FXP/*.asm (below); header-only parts need no entry
 file(GLOB FXP_SOURCES
     CONFIGURE_DEPENDS
     FXP/*.c
 )
+# Assembly sources: FXP/*.asm -> WASM -> .obj, linked as external objects
+# WASM does not see add_compile_options: keep -0 -ml in step with the C flags
+find_program(WASM wasm REQUIRED)
+file(GLOB ASM_SOURCES
+    CONFIGURE_DEPENDS
+    FXP/*.asm
+)
+set(ASM_OBJECTS)
+foreach(src ${ASM_SOURCES})
+    get_filename_component(name ${src} NAME_WE)
+    set(obj ${CMAKE_CURRENT_BINARY_DIR}/${name}.obj)
+    add_custom_command(
+        OUTPUT  ${obj}
+        COMMAND ${WASM} -zq -0 -ml -d1 -fo=${obj} ${src}
+        DEPENDS ${src}
+        COMMENT "WASM ${name}.asm"
+    )
+    list(APPEND ASM_OBJECTS ${obj})
+endforeach()
+set_source_files_properties(${ASM_OBJECTS} PROPERTIES
+    EXTERNAL_OBJECT TRUE
+    GENERATED TRUE
+)
+
 # Test harness
 file(GLOB TEST_SOURCES
     CONFIGURE_DEPENDS
@@ -53,12 +77,12 @@ file(GLOB TEST_SOURCES
 )
 
 if(MAKE_LIB)
-    # FXP.lib from the library code; TEST.exe gets it only through the lib
-    add_library(FXPLIB STATIC ${FXP_SOURCES})
+    # FXP.lib from the library code (C + asm); TEST.exe gets it only through the lib
+    add_library(FXPLIB STATIC ${FXP_SOURCES} ${ASM_OBJECTS})
     set_target_properties(FXPLIB PROPERTIES OUTPUT_NAME FXP)
     add_executable(TEST ${TEST_SOURCES})
     target_link_libraries(TEST PRIVATE FXPLIB)
 else()
     # Everything compiled straight into TEST.exe
-    add_executable(TEST ${TEST_SOURCES} ${FXP_SOURCES})
+    add_executable(TEST ${TEST_SOURCES} ${FXP_SOURCES} ${ASM_OBJECTS})
 endif()

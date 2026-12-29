@@ -5,8 +5,10 @@
 #include <stdio.h>
 
 #include "FXP/fxp_version.h"
+#include "TEST/test_fxp.h"
 
 int main() {
     printf("FXPLIB! v %s\n", fxp_version_string());
-    return fxp_version() == FXP_VERSION ? 0 : 1;
+    if (fxp_version() != FXP_VERSION) return 1;
+    return test_fxp();
 }
