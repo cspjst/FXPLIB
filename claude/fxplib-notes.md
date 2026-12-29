@@ -7,8 +7,8 @@ Owner: Jeremy; Claude keeps it current at the end of each session. Read `claude/
 FXPLIB was scaffolded on 29 Dec 2026 by Claude, at Jeremy's request, with LIBFORGE's setup guide. It is to be based on Jeremy's DOSFXP (`cspjst/DOSFXP`, Aug to Sep 2026), but lighter, with no INT 0 handler and no DOSLIB vendoring (Jeremy, 29 Dec).
 
 - **Done:** the scaffold (version 0.0.0, prefix `fxp_`, no dependencies), the shared files from `LIBFORGE/sync.sh FXPLIB`, and FXPLIB added to LIBFORGE's agreement, CLAUDE.md, README and setup guide, synced to every repo. The guide's banner table gained P and X. `TEST.exe` prints `FXPLIB! v 0.0.0` in DOSBox-X, and `FXP.lib` builds with no warnings. It's a local repo only: no GitHub repo, no Trello board, nothing committed.
-- **The description is provisional (Claude's wording):** "C99/8086 library for 16-bit 10:6 fixed-point maths: conversions, arithmetic, square root and trigonometry." It's Jeremy's to settle (guide step 1), and it goes in `README.md.in` and on GitHub.
-- **Waiting on Jeremy:** the description; the GitHub repo (guide step 2: he creates it, or asks Claude to); the Trello board (step 3); and the decisions in the review below.
+- **The description (Jeremy chose it, 29 Dec):** "C99/8086 library for 16-bit 10:6 fixed-point maths: saturating arithmetic, square root and BAM8 trigonometry." It's in `README.md.in`, and goes on GitHub when the repo is made.
+- **Waiting on Jeremy:** the GitHub repo (guide step 2: he creates it, or asks Claude to); the Trello board (step 3); and the decisions in the review below.
 
 ## DOSFXP review (Claude, 29 Dec 2026)
 
