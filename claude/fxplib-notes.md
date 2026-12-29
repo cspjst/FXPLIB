@@ -1,0 +1,54 @@
+# FXPLIB notes
+
+Owner: Jeremy; Claude keeps it current at the end of each session. Read `claude/claude-agreement.md` first.
+
+## Start here (handover, 29 Dec 2026)
+
+FXPLIB was scaffolded on 29 Dec 2026 by Claude, at Jeremy's request, with LIBFORGE's setup guide. It is to be based on Jeremy's DOSFXP (`cspjst/DOSFXP`, Aug to Sep 2026), but lighter, with no INT 0 handler and no DOSLIB vendoring (Jeremy, 29 Dec).
+
+- **Done:** the scaffold (version 0.0.0, prefix `fxp_`, no dependencies), the shared files from `LIBFORGE/sync.sh FXPLIB`, and FXPLIB added to LIBFORGE's agreement, CLAUDE.md, README and setup guide, synced to every repo. The guide's banner table gained P and X. `TEST.exe` prints `FXPLIB! v 0.0.0` in DOSBox-X, and `FXP.lib` builds with no warnings. It's a local repo only: no GitHub repo, no Trello board, nothing committed.
+- **The description is provisional (Claude's wording):** "C99/8086 library for 16-bit 10:6 fixed-point maths: conversions, arithmetic, square root and trigonometry." It's Jeremy's to settle (guide step 1), and it goes in `README.md.in` and on GitHub.
+- **Waiting on Jeremy:** the description; the GitHub repo (guide step 2: he creates it, or asks Claude to); the Trello board (step 3); and the decisions in the review below.
+
+## DOSFXP review (Claude, 29 Dec 2026)
+
+Read in full: `src/FXP/` (the library) and `src/TEST/`. `DOSFXP/` is a byte-identical second copy of `src/`.
+
+**What carries over well**
+- The format: `fxp16_t`, a signed 10:6 value in an `int16_t`, with the README's reasoning for it (range, pi to 0.031%, one plane for CGA, HGA and VGA).
+- `fxp_mul`: `imul`, a clamp on the high word, then an unrolled 6-bit shift. Correct and tight.
+- `fxp_sqrt`: the digit-by-digit method, exhaustively checked against a double oracle (per its comment). It needs a new answer for negative input (below).
+- `fxp_unfix_floor`, `_round` (as `#pragma aux`), `_truncate`, `_ceiling`, `fxp_saturate`, and the parts macros.
+- The tests (`test_fxp*.h`), apart from the INT 0 ones.
+
+**The INT 0 dependency, and what replaces it**
+- DOSLIB is used only by `fxp_int0_handler.c` (`dos_get/set_interrupt_vector`, print string, terminate) and `test_fxp_int0.h`. Dropping the handler drops DOSLIB, and BIOSLIB with it, since DOSFXP's CMake compiles both.
+- Three things rely on INT 0 now, and each needs a guard instead:
+  - `fxp_div`: there's no check before `idiv`. Divide by zero, or a quotient outside 16 bits (e.g. 511 / 0.5), raises INT 0. On a 286 or later it loops forever, as its own comment says. A guard: divisor 0 saturates by the dividend's sign; otherwise divide magnitudes with `div`, after checking the dividend's high word is below the divisor, and saturate if the quotient is over 32767 (32768 when negative). That costs about 20 cycles, and `fxp_div` then always returns, like `fxp_mul`.
+  - `fxp_mod`: y = 0, and `-32768 mod -1`, both raise INT 0. They need the same guards.
+  - `fxp_sqrt`: negative input executes `int 0` deliberately, as a panic. Without a handler, this needs another answer: return 0, return `FXP_MIN`, or set `errno = EDOM`. That's Jeremy's decision.
+
+**Defects found**
+- **`fxp_sin` and `fxp_cos` misread the table when the angle's fraction is 0.5 or more.** Proved in DOSBox-X on 29 Dec: `fxp_sin` at 90.5 degrees returns 16384 (256.0), not 64 (1.0), and `fxp_cos` returns -256. After the `idiv`, `dx` is 64 x degrees + fraction, and five `shr`s give 2 x degrees + bit 5 of the fraction. That's an odd byte offset, so the word read straddles two entries. Fix: `and dx, 0FFFEh` before the read. Whole-degree angles are right, which is why the tests pass.
+- **`fxp_add` and `fxp_sub` are declared but never defined.** A call fails at link time.
+- **9 compiler warnings in the old build** (DOSFXP's `bin/*.err`), so `transfer.sh` would refuse it:
+  - 7 x W107, from functions whose result is left in AX by `__asm` with no `return`: `fxp_mul`, `_div`, `_mod`, `_sqrt`, `_sin`, `_unfix_truncate`, `_unfix_ceiling`;
+  - a W202 for an unused `old_int0_handler`;
+  - a W202 in a test.
+
+  The usual RETROLIB answer is `#pragma aux` (as `fxp_unfix_floor` already is) or a separate `.asm` with a `#pragma aux "*" parm [...]` declaration, as CGALIB does.
+- **The trig header doesn't match the code.** It describes a BAM8 64-entry quarter table, but the code uses two 361-entry degree tables. The `FXP_BAM8_*` defines are unused, and entry 360 is never read.
+- **`inline` functions in headers** (`fxp_fix_int`, `fxp_unfix_float`, `fxp_pow2`) are plain C99 `inline`, with no `static` and no external definition anywhere. That's fragile across translation units. `static inline` or macros would be safer.
+- **`FXP_NINFINITY` is -32767, but `FXP_MIN` is -32768,** and `fxp_saturate` compares with one and returns the other. Not wrong, but confusing.
+
+**Lighter (the options, for Jeremy to choose)**
+- **Floating point:** `fxp_fix_float` and `fxp_unfix_float` pull in Watcom's 8087 emulator, several KB on an XT without an 8087. They could go in their own file, used only by the tests, or behind `#ifdef`.
+- **Trig tables:** 2 x 361 words is 1,444 bytes, plus an `idiv` (about 165 cycles on an 8088) per call. Options:
+  - keep degrees, but use one 91-entry quarter table with symmetry (182 bytes; cos is sin + 90);
+  - or take the angle in BAM8 (256 steps a turn, a `uint8_t`), with a 65-entry quarter table (130 bytes) and no division at all. A wrap is then free. The header's own comment points this way, and ACTORLIB's demos already use a 256-step table.
+- **`fxp_sqrt`** is 240 bytes unrolled, or 22 looped. The source keeps both, with the measured trade-off.
+- **Compiler flags:** DOSFXP used `-ot -e1`. The siblings use `-ox -os` and no stack checking. The scaffold's CMake follows the siblings.
+
+**Conventions to bring across**
+- **File headers:** DOSFXP uses "Copyright (C) 2026 Dr Jeremy Thornton"; RETROLIB uses `@author` / `@copyright` Jeremy Simon Thornton.
+- **Tests:** DOSFXP's tests are code in `.h` files with asserts; the siblings put tests in `src/TEST/`, so the folder carries over.
