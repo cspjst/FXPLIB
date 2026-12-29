@@ -6,9 +6,23 @@ Owner: Jeremy; Claude keeps it current at the end of each session. Read `claude/
 
 FXPLIB was scaffolded on 29 Dec 2026 by Claude, at Jeremy's request, with LIBFORGE's setup guide. It is to be based on Jeremy's DOSFXP (`cspjst/DOSFXP`, Aug to Sep 2026), but lighter, with no INT 0 handler and no DOSLIB vendoring (Jeremy, 29 Dec).
 
-- **Done:** the scaffold (version 0.0.0, prefix `fxp_`, no dependencies), the shared files from `LIBFORGE/sync.sh FXPLIB`, and FXPLIB added to LIBFORGE's agreement, CLAUDE.md, README and setup guide, synced to every repo. The guide's banner table gained P and X. `TEST.exe` prints `FXPLIB! v 0.0.0` in DOSBox-X, and `FXP.lib` builds with no warnings. It's a local repo only: no GitHub repo, no Trello board, nothing committed.
+- **Done:** the scaffold (version 0.0.0, prefix `fxp_`, no dependencies), the shared files from `LIBFORGE/sync.sh FXPLIB`, and FXPLIB added to LIBFORGE's agreement, CLAUDE.md, README and setup guide, synced to every repo. The guide's banner table gained P and X. `TEST.exe` prints `FXPLIB! v 0.0.0` in DOSBox-X, and `FXP.lib` builds with no warnings. GitHub and the Trello board followed the same evening (Decisions, 7).
 - **The description (Jeremy chose it, 29 Dec):** "C99/8086 library for 16-bit 10:6 fixed-point maths: saturating arithmetic, square root and BAM8 trigonometry." It's in `README.md.in`, and goes on GitHub when the repo is made.
-- **Waiting on Jeremy:** the GitHub repo (guide step 2: he creates it, or asks Claude to); the Trello board (step 3); and the decisions in the review below.
+- **Waiting on Jeremy:** the two open points under Decisions.
+
+## Decisions (Jeremy, 29 Dec 2026)
+
+Taken one at a time after the review below. The Trello board (https://trello.com/b/ZbNdYWWv/fxplib) has a Todo card for each part of the port.
+
+1. **Saturate everywhere.** Every operation returns; nothing traps. `fxp_div` saturates on divide by zero and on overflow. `fxp_mod` returns 0 for y = 0 and for -32768 mod -1. A negative `fxp_sqrt` sets `errno = EDOM` and returns 0.
+2. **Angles are BAM8:** a `uint8_t`, 256 steps a turn, with a 65-entry quarter table, no `idiv`, and an `FXP_DEG(d)` macro for constants. This retires DOSFXP's degree tables and their fractional-angle bug.
+3. **The float conversions stay as they are** (option c). Calling `fxp_saturate`, `_truncate` or `_ceiling` links the float emulator too, since they share `fxp_conversions.c` with `fxp_fix_float`.
+4. **The asm is split by size:** `#pragma aux` for the short ones (`fxp_mul`, `_mod`, `_add`, `_sub`, the unfix family), and `.asm` files declared with `#pragma aux "*"` for the long ones (`fxp_div`, `_sqrt`, `_sin`, `_cos`).
+5. **All four small fixes:** write `fxp_add` and `fxp_sub` (saturating); `static inline` in headers; only `FXP_MAX` and `FXP_MIN`; RETROLIB `@author` headers.
+6. **The description:** "C99/8086 library for 16-bit 10:6 fixed-point maths: saturating arithmetic, square root and BAM8 trigonometry."
+7. **GitHub and Trello:** both created by Claude. The repo is public at https://github.com/cspjst/FXPLIB, with topics fixed-point, math and trigonometry as well as the shared six.
+
+Still open: `fxp_sqrt` unrolled (240 bytes) or looped (22 bytes), and who writes the port. The agreement has Claude write library code only when asked.
 
 ## DOSFXP review (Claude, 29 Dec 2026)
 
