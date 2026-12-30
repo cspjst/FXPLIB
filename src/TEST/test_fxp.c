@@ -2,8 +2,10 @@
  * FXPLIB tests: every call against a plain C reference model. Written by Claude.
  *
  * One-argument calls are checked for all 65,536 inputs (sqrt for all 32,768 non-negative ones, trig for all 256
- * angles). Two-argument calls are checked on a grid of every 127th value crossed with itself, plus the edge
- * values crossed with everything. Each group prints its failure count and its first few failures.
+ * angles; fix_float for every tie and quarter between them, and outside the range). Two-argument calls are
+ * checked on a grid of every 127th value crossed with itself, the edge values crossed with everything, a
+ * million pseudo-random pairs, and for mul and div, every a against the b's either side of where the result
+ * stops fitting. Each group prints its failure count and its first few failures.
  */
 #include "test_fxp.h"
 
@@ -21,6 +23,7 @@
 
 #define TEST_SHOW       3       // failures printed per group
 #define TEST_STEP       127     // grid step for two-argument calls
+#define TEST_RANDOM     1000000L // pseudo-random pairs per two-argument call
 
 static const int16_t EDGES[] = { -32768, -32767, -32704, -64, -33, -32, -31, -1, 0, 1, 31, 32, 33, 64, 32704, 32767 };
 #define EDGE_COUNT      (sizeof(EDGES) / sizeof(EDGES[0]))
@@ -108,6 +111,21 @@ static uint16_t test_fix() {
         if (fxp_fix_int((int)i) != i * 64) fail1("fix_int", i, fxp_fix_int((int)i), i * 64);
     if (fxp_fix_float(511.984375f) != FXP_MAX) fail1("fix_float(511.984375)", 0, fxp_fix_float(511.984375f), FXP_MAX);
     if (fxp_fix_float(-512.0f) != FXP_MIN) fail1("fix_float(-512)", 0, fxp_fix_float(-512.0f), FXP_MIN);
+    for (i = -32768L; i <= 32767L; ++i) {        // between values: a quarter rounds back, a tie rounds away from zero
+        float q = ((float)i + (i >= 0 ? 0.25f : -0.25f)) / 64.0f;
+        float t = ((float)i + (i >= 0 ? 0.5f : -0.5f)) / 64.0f;
+        int32_t away = ref_clamp(i >= 0 ? i + 1 : i - 1);
+        if (fxp_fix_float(q) != i) fail1("fix_float(quarter past)", i, fxp_fix_float(q), i);
+        if (fxp_fix_float(t) != away) fail1("fix_float(tie past)", i, fxp_fix_float(t), away);
+    }
+    {                                            // outside the range: saturated (x 64 for the printout)
+        static const float above[] = { 511.99f, 512.0f, 600.0f, 1000.0f, 32768.0f, 1.0e30f };
+        uint16_t k;
+        for (k = 0; k < sizeof(above) / sizeof(above[0]); ++k) {
+            if (fxp_fix_float(above[k]) != FXP_MAX) fail1("fix_float(above, x64)", (int32_t)(above[k] * 64.0f), fxp_fix_float(above[k]), FXP_MAX);
+            if (fxp_fix_float(-above[k] - 0.02f) != FXP_MIN) fail1("fix_float(below, x64)", (int32_t)(-above[k] * 64.0f), fxp_fix_float(-above[k] - 0.02f), FXP_MIN);
+        }
+    }
     return report("fix");
 }
 
@@ -141,8 +159,15 @@ static void check2(const char* what, op2_t op, ref2_t ref, int32_t a, int32_t b)
     if (got != want) fail2(what, a, b, got, want);
 }
 
+static uint32_t lcg;                             // pseudo-random: the same sequence every run
+
+static int16_t next_random() {
+    lcg = lcg * 1103515245UL + 12345UL;
+    return (int16_t)(lcg >> 16);
+}
+
 static void sweep2(const char* what, op2_t op, ref2_t ref) {
-    int32_t a, b;
+    int32_t a, b, n;
     uint16_t e;
     for (a = -32768L; a <= 32767L; a += TEST_STEP)
         for (b = -32768L; b <= 32767L; b += TEST_STEP) check2(what, op, ref, a, b);
@@ -151,6 +176,39 @@ static void sweep2(const char* what, op2_t op, ref2_t ref) {
             check2(what, op, ref, EDGES[e], b);
             check2(what, op, ref, b, EDGES[e]);
         }
+    lcg = 1;
+    for (n = 0; n < TEST_RANDOM; ++n) {
+        a = next_random();
+        b = next_random();
+        check2(what, op, ref, a, b);
+    }
+}
+
+// every a against the b's either side of where a * b leaves fxp16_t: |a * b| = 2^21 (the high word passes -32..31)
+static void boundary_mul(op2_t op, ref2_t ref) {
+    int32_t a, t;
+    int k;
+    for (a = -32768L; a <= 32767L; ++a) {
+        if (a == 0) continue;
+        t = 2097152L / a;                        // 2^21 / a, toward zero
+        for (k = -2; k <= 2; ++k) {
+            if (t + k >= -32768L && t + k <= 32767L) check2("mul", op, ref, a, t + k);
+            if (-t + k >= -32768L && -t + k <= 32767L) check2("mul", op, ref, a, -t + k);
+        }
+    }
+}
+
+// every a against the b's either side of where a / b leaves fxp16_t: |a * 64 / b| = 32768
+static void boundary_div(op2_t op, ref2_t ref) {
+    int32_t a, t;
+    int k;
+    for (a = -32768L; a <= 32767L; ++a) {
+        t = (a * 64) / 32768L;                   // the divisor that gives a quotient of about 32768
+        for (k = -2; k <= 2; ++k) {
+            if (t + k >= -32768L && t + k <= 32767L) check2("div", op, ref, a, t + k);
+            if (-t + k >= -32768L && -t + k <= 32767L) check2("div", op, ref, a, -t + k);
+        }
+    }
 }
 
 // the pragma aux bodies inline only at a direct call, so each gets a function wrapper for sweep2
@@ -165,8 +223,8 @@ static int32_t ref_mul(int32_t a, int32_t b) { return ref_clamp(ref_floor64(a * 
 
 static uint16_t test_add() { failures = 0; sweep2("add", call_add, ref_add); return report("add"); }
 static uint16_t test_sub() { failures = 0; sweep2("sub", call_sub, ref_sub); return report("sub"); }
-static uint16_t test_mul() { failures = 0; sweep2("mul", call_mul, ref_mul); return report("mul"); }
-static uint16_t test_div() { failures = 0; sweep2("div", call_div, ref_div); return report("div"); }
+static uint16_t test_mul() { failures = 0; sweep2("mul", call_mul, ref_mul); boundary_mul(call_mul, ref_mul); return report("mul"); }
+static uint16_t test_div() { failures = 0; sweep2("div", call_div, ref_div); boundary_div(call_div, ref_div); return report("div"); }
 static uint16_t test_mod() { failures = 0; sweep2("mod", call_mod, ref_mod); return report("mod"); }
 
 static uint16_t test_sqrt() {
@@ -184,7 +242,10 @@ static uint16_t test_sqrt() {
     errno = 0;
     fxp_sqrt(FXP_MIN);
     if (errno != EDOM) fail1("sqrt(-512.0) errno", FXP_MIN, errno, EDOM);
-    if (fxp_pow2(FXP_FIX_INT(3)) != FXP_FIX_INT(9)) fail1("pow2", FXP_FIX_INT(3), fxp_pow2(FXP_FIX_INT(3)), FXP_FIX_INT(9));
+    for (i = -32768L; i <= 32767L; ++i) {        // pow2 for every value, against mul's reference
+        int32_t want = ref_mul(i, i);
+        if (fxp_pow2((fxp16_t)i) != want) fail1("pow2", i, fxp_pow2((fxp16_t)i), want);
+    }
     return report("sqrt");
 }
 

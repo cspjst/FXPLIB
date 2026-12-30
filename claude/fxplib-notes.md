@@ -37,6 +37,16 @@ Jeremy: "looped fxp-sqrt you are granted the port write under workshop". The dec
   - **Result:** all 11 groups pass in DOSBox-X (33 s at cycles=max).
   - **Fault run:** a scratch build with three planted faults (add's saturation, one table entry, div's `neg`) failed exactly those three groups.
 - **Built:** `FXP.lib` (11,776 bytes) with no warnings, and the audit passes with `--build`.
+- **Test review and additions (Claude, 30 Dec):** Jeremy asked whether the tests were robust and comprehensive.
+  - **Found in the library:** `fxp_fix_float` didn't saturate. A float outside the range wrapped in the cast, which C leaves undefined, against decision 1. It now clamps before the cast (workshop).
+  - **Added:**
+    - `fix_float` checked at every tie and every quarter between values, and outside the range;
+    - every a against the b's either side of `fxp_mul`'s overflow curve and `fxp_div`'s quotient limit;
+    - a million pseudo-random pairs per two-argument call;
+    - `pow2` for every value.
+
+    All 11 groups pass (57 s). A fault run with the clamp removed and `fxp_mul`'s range check off by one failed fix, mul and sqrt (pow2).
+  - **On Trello, not done:** a register-preservation harness, since `modify exact` lists are checked only by reading; and a run on 86Box, since the flag behaviour so far is DOSBox-X's.
 - **Not done:** no release (`transfer.sh`), and nothing yet run on 86Box or the real XT.
 
 ## Decisions (Jeremy, 29 Dec 2026)
