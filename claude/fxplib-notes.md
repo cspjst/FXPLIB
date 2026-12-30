@@ -8,7 +8,8 @@ FXPLIB was scaffolded on 29 Dec 2026 by Claude, at Jeremy's request, with LIBFOR
 
 - **Done:** the scaffold (version 0.0.0, prefix `fxp_`, no dependencies), the shared files from `LIBFORGE/sync.sh FXPLIB`, and FXPLIB added to LIBFORGE's agreement, CLAUDE.md, README and setup guide, synced to every repo. The guide's banner table gained P and X. `TEST.exe` prints `FXPLIB! v 0.0.0` in DOSBox-X, and `FXP.lib` builds with no warnings. GitHub and the Trello board followed the same evening (Decisions, 7).
 - **The description (Jeremy chose it, 29 Dec):** "C99/8086 library for 16-bit 10:6 fixed-point maths: saturating arithmetic, square root and BAM8 trigonometry." It's in `README.md.in`, and goes on GitHub when the repo is made.
-- **Next:** a release with `transfer.sh` when Jeremy is satisfied, and a run on 86Box or the real XT.
+- **Released 0.1.0** (30 Dec, Jeremy's request), and vendored into ACTORLIB, whose demos now use it.
+- **Next:** the Todo cards: the register-preservation harness, and the run on 86Box then the real XT.
 
 ## The port (Claude, at Jeremy's request, as workshop under his name; 29 Dec 2026)
 
@@ -47,7 +48,7 @@ Jeremy: "looped fxp-sqrt you are granted the port write under workshop". The dec
 
     All 11 groups pass (57 s). A fault run with the clamp removed and `fxp_mul`'s range check off by one failed fix, mul and sqrt (pow2).
   - **On Trello, not done:** a register-preservation harness, since `modify exact` lists are checked only by reading; and a run on 86Box, since the flag behaviour so far is DOSBox-X's.
-- **Not done:** no release (`transfer.sh`), and nothing yet run on 86Box or the real XT.
+- **Not done:** nothing yet run on 86Box or the real XT. (Released as 0.1.0 on 30 Dec.)
 
 ## Decisions (Jeremy, 29 Dec 2026)
 
