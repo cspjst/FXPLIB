@@ -6,7 +6,7 @@
 #define FXP_VERSION_H
 
 #define FXP_VERSION_MAJOR  0
-#define FXP_VERSION_MINOR  0
+#define FXP_VERSION_MINOR  1
 #define FXP_VERSION_PATCH  0
 
 /**
@@ -21,7 +21,7 @@
  */
 #define FXP_VERSION_FULL   ((FXP_VERSION_MAJOR * 65536L) | (FXP_VERSION_MINOR << 8) | FXP_VERSION_PATCH)
 
-#define FXP_VERSION_STRING "0.0.0"
+#define FXP_VERSION_STRING "0.1.0"
 
 /**
 * @brief   Version of FXP.LIB as built.

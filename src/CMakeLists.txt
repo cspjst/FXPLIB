@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.10)
 
 # Toolchain (DOS / I86 / wcl) comes from cmk.sh -D flags.
-project(FXPLIB VERSION 0.0.0 LANGUAGES C)
+project(FXPLIB VERSION 0.1.0 LANGUAGES C)
 
 # Build FXP.lib as well as TEST.exe: cmake -D MAKE_LIB=ON, or flip the default here
 option(MAKE_LIB "Build FXP.lib, and link TEST.exe against it" OFF)

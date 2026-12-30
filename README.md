@@ -5,7 +5,7 @@
 ██╔══╝   ██╔██╗ ██╔═══╝ ██║     ██║██╔══██╗
 ██║     ██╔╝ ██╗██║     ███████╗██║██████╔╝
 ╚═╝     ╚═╝  ╚═╝╚═╝     ╚══════╝╚═╝╚═════╝
- © Jeremy Simon Thornton 2026 v 0.0.0
+ © Jeremy Simon Thornton 2026 v 0.1.0
 ```
 # FXPLIB
 C99/8086 library for 16-bit 10:6 fixed-point maths: saturating arithmetic, square root and BAM8 trigonometry.
