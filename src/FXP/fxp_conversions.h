@@ -15,7 +15,7 @@
 // int -> fxp16_t; i must be -512..511
 static inline fxp16_t fxp_fix_int(int i) { return (fxp16_t)(i << FXP_FRACTIONAL_BITS); }
 
-// float -> fxp16_t, rounded to nearest, ties away from zero
+// float -> fxp16_t, rounded to nearest, ties away from zero, saturated to FXP_MIN..FXP_MAX
 // @note links the float emulator on a PC without an 8087, as does anything else in fxp_conversions.c
 fxp16_t fxp_fix_float(float f);
 
